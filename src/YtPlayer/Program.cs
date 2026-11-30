@@ -27,6 +27,7 @@ internal static class Program
     private static HitTest? _hitTest; // held for as long as SDL may call it
     private const int SummonHotKey = 1; // Win+/
     private const string AppId = "sebgod.YtPlayer"; // the app id Windows knows the player by
+    private const int StripSdfPage = 512; // the side of an SDF atlas page, in texels
 
     [STAThread] // WebView2 requires an STA thread
     private static int Main(string[] args)
@@ -88,6 +89,9 @@ internal static class Program
         var updateBroke = false;
         bool UpdateAvailable() => latest is { } release && UpdateCheck.IsNewer(UpdateCheck.CurrentVersion, release.Version);
 
+        // Before the first device: the driver's compiled pipelines are kept beside the settings, so a launch after the
+        // first skips compiling them again (tens of milliseconds before the first frame).
+        VulkanDevice.PipelineCacheDirectory = Path.Combine(PlayerSettings.DataFolder, "PipelineCache");
         using var app = SdlVulkanApp.Create();
         // SDL drops the click that activates a window by default, so on an inactive window the first
         // click on a strip button (close, back) only activated it. A floating player should act at once.
@@ -177,7 +181,9 @@ internal static class Program
 
         window.GetSizeInPixels(out var pixelW, out var pixelH);
         var context = VulkanContext.CreateForSharedDevice(app.Device, window.Surface, (uint)pixelW, (uint)pixelH);
-        var renderer = new VkRenderer(context, (uint)pixelW, (uint)pixelH);
+        // The strip's glyphs (the icons' labels, a long title, a tooltip) fit one 512 SDF page, 1 MB, where the default
+        // page is 4 MB; a page that fills only adds another.
+        var renderer = new VkRenderer(context, (uint)pixelW, (uint)pixelH, sdfInitialAtlasDim: StripSdfPage);
         // The strip and border: a layout tree in design units, which the display's scale maps to pixels. The scale
         // is set again on every resize, as a window moved to another display is resized to its scale.
         // Its fullscreen button is YouTube's fullscreen, which only WebView2 takes from the strip (through the DevTools
@@ -480,6 +486,9 @@ internal static class Program
         var loop = new SdlEventLoop(window, renderer)
         {
             BackgroundColor = PipChrome<VulkanContext>.Background,
+            // Hidden (Ctrl+H, --start-minimised) or minimized, the window draws nothing, so its atlases, vertex ring and
+            // swapchain are let go; shown again, the next frame builds them back.
+            TrimWhenHidden = true,
             OnResize = (_, _) =>
             {
                 chrome.DpiScale = window.DisplayScale;
@@ -750,6 +759,9 @@ internal static class Program
 
         loop.Run();
         PlayerLog.Write($"exiting: {stopReason ?? "the event loop stopped, for no reason it gave"}");
+        // What the renderer held on the GPU at the end (its atlases, vertex ring, swapchain images), to tell a page
+        // size or a trim that did not take from one that did.
+        PlayerLog.Write($"gpu memory: {renderer.MemoryStats}");
         // How long the way out takes (the settings, the web view, the GPU), for a close that felt slow: an
         // "exiting" with no "stopped" after it is a player that hung or died on the way out.
         var stopping = Stopwatch.StartNew();
