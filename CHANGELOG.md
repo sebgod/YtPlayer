@@ -3,7 +3,16 @@
 What changed in YtPlayer, newest first. A release is a `v*` tag on main, and the version comes from the tag.
 What each SdlVulkan.Renderer version brings is in that repo's own CHANGELOG.md.
 
-## Unreleased
+## 0.1.26 (2026-12-01)
+
+- **The player holds less on the GPU, and none of it while hidden.** SdlVulkan.Renderer 7.123 (was 7.106; with it
+  DIR.Lib 11.103 and SharpAstro.AppShell 1.5, which it needs) lets the SDF atlas page be sized: the strip's glyphs
+  fit one 512 page (1 MB) where the default page is 1024 (4 MB). Hidden or minimized, the window now lets go of its
+  atlases, vertex ring (8 MB) and swapchain, and builds them back when shown (the renderer's `TrimWhenHidden`). The
+  driver's compiled pipelines are kept in `PipelineCache\` beside the settings, so a launch after the first skips
+  compiling them. The log's last lines of a run say what the renderer held at the end (`gpu memory:`).
+
+## 0.1.25 (2026-11-20)
 
 - **A strip button no longer takes the player down when there is no page.** Pressed in a window whose web view had
   not come up, Home crashed the player (after an update to 0.1.24, the window grey): the web view refuses a message
@@ -14,12 +23,6 @@ What each SdlVulkan.Renderer version brings is in that repo's own CHANGELOG.md.
   and start it again", and the log has a line. A player started within a few seconds of the last one quitting can
   land there: the last one's browser is still closing (for some eight seconds), the new web view joins it, and
   the page then comes up late or, now and then, not at all. That is not fixed here.
-- **The player holds less on the GPU, and none of it while hidden.** SdlVulkan.Renderer 7.123 (was 7.106; with it
-  DIR.Lib 11.103 and SharpAstro.AppShell 1.5, which it needs) lets the SDF atlas page be sized: the strip's glyphs
-  fit one 512 page (1 MB) where the default page is 1024 (4 MB). Hidden or minimized, the window now lets go of its
-  atlases, vertex ring (8 MB) and swapchain, and builds them back when shown (the renderer's `TrimWhenHidden`). The
-  driver's compiled pipelines are kept in `PipelineCache\` beside the settings, so a launch after the first skips
-  compiling them. The log's last lines of a run say what the renderer held at the end (`gpu memory:`).
 
 ## 0.1.24 (2026-11-20)
 
