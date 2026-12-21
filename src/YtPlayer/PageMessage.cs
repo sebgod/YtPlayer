@@ -18,13 +18,14 @@ namespace YtPlayer;
 /// <c>openRelease</c> (the help panel's link to a newer release, which the host opens in the
 /// default browser: the page names no address, so only the release the host found is ever opened),
 /// <c>transcript</c> (Ctrl+S: the video's transcript, for the host to write into the Downloads folder),
-/// <c>tips</c> (whether this document can draw the strip's tooltips: true as it starts, false as it goes).</summary>
+/// <c>tips</c> (whether this document can draw the strip's tooltips: true as it starts, false as it goes),
+/// <c>fullscreenRefused</c> (the browser refused the page fullscreen, for the log).</summary>
 internal readonly record struct PageMessage(
     bool Ready, bool? Showing, string? Paste, string? Copy = null, (double X, double Y)? SkipAt = null,
     bool? Playing = null, bool? Ad = null, bool Hide = false, bool? Collapse = null, bool QueueClipboard = false,
     PageTrack? Media = null, bool MediaGone = false, bool Help = false, bool OpenRelease = false,
     bool Update = false, string? Resume = null, bool ResumePaused = false, PageTranscript? Transcript = null,
-    bool? Tips = null)
+    bool? Tips = null, bool FullscreenRefused = false)
 {
     /// <summary>Reads <paramref name="json"/>; anything that is not one of ours reads as empty.</summary>
     public static PageMessage Parse(string json)
@@ -70,7 +71,8 @@ internal readonly record struct PageMessage(
                 Transcript: root.TryGetProperty("transcript", out var transcript) ? PageTranscript.From(transcript) : null,
                 Tips: root.TryGetProperty("tips", out var tips) && tips.ValueKind is JsonValueKind.True or JsonValueKind.False
                     ? tips.GetBoolean()
-                    : null);
+                    : null,
+                FullscreenRefused: root.TryGetProperty("fullscreenRefused", out var refused) && refused.ValueKind == JsonValueKind.True);
         }
         catch (JsonException)
         {

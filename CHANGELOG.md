@@ -3,6 +3,19 @@
 What changed in YtPlayer, newest first. A release is a `v*` tag on main, and the version comes from the tag.
 What each SdlVulkan.Renderer version brings is in that repo's own CHANGELOG.md.
 
+## Unreleased
+
+- **The strip's fullscreen button works again.** A press did nothing, while F in the page worked at once. The button
+  acted as the mouse button went down, and asked for fullscreen while it was still down on the strip, which then holds
+  the mouse; since WebView2 157 that is refused, though the page had the keyboard (the log and a sampler of the
+  window's focus showed both, within 20 ms of the press). The button now acts as the mouse button comes up, as a
+  Windows button does, and presses F in the page, YouTube's own key, where it sent a gesture of its own before. The
+  0.1.24 fix for this was never tried in the window: the page check runs headless, with no mouse to hold.
+- **A refused fullscreen says so**, in the page ("Fullscreen was refused: click the video, then press F") and in the
+  log, as do the strip's press and the page going fullscreen and leaving it. A press that did nothing left no trace.
+- **F off a video's page says to open a video**, as the strip's button did there: YouTube's fullscreen has nothing to
+  fill.
+
 ## 0.1.26 (2026-12-01)
 
 - **The player holds less on the GPU, and none of it while hidden.** SdlVulkan.Renderer 7.123 (was 7.106; with it

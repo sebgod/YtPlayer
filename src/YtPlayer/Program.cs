@@ -288,6 +288,9 @@ internal static class Program
             }
             if (message.Tips is { } tips)
                 pageTips = tips;
+            // A press that does nothing says why here: the browser refused the page fullscreen (see PressFullscreen).
+            if (message.FullscreenRefused)
+                PlayerLog.Write("fullscreen: refused to the page");
             if (message.Showing is { } on)
                 ShowCompact(on);
             // Ctrl+V outside a text field: a YouTube link opens; anything else on the clipboard is left alone.
@@ -339,6 +342,13 @@ internal static class Program
             window.SetTitle(stripTitle);
         });
         web.PageError += error => Console.Error.WriteLine($"[page] {error}");
+        // The page takes the keyboard (Focus) before the strip's fullscreen, and is refused fullscreen without it; the
+        // web view only traces a focus it could not give.
+        web.Trace += line =>
+        {
+            if (line.StartsWith("focus failed", StringComparison.Ordinal))
+                PlayerLog.Write($"web view: {line}");
+        };
         web.AttachToWindow(window);
         PlaceWebView();
         if (startHidden && summonable)
@@ -450,6 +460,7 @@ internal static class Program
         // the view.
         web.FullscreenChanged += full =>
         {
+            PlayerLog.Write(full ? "fullscreen: the page went fullscreen" : "fullscreen: the page left fullscreen");
             if (OperatingSystem.IsWindows())
                 SetFullscreen(full);
             else
@@ -567,7 +578,21 @@ internal static class Program
         // painted. Only the left button presses one.
         IPixelWidget[] widgets = [chrome];
         var router = new InputRouter(chrome.Ui, new BackgroundTaskTracker(), loop.RequestRedraw) { Widgets = () => widgets };
-        loop.OnPointerInput = evt => evt is not InputEvent.MouseDown { Button: not MouseButton.Left } && router.Handle(evt);
+        // The strip's fullscreen button acts when the mouse button comes up, not as it goes down as the others do (see
+        // PipButton.Fullscreen): pressed, it waits here for the release.
+        var fullscreenOnRelease = false;
+        loop.OnPointerInput = evt =>
+        {
+            if (evt is InputEvent.MouseDown)
+                fullscreenOnRelease = false;
+            var handled = evt is not InputEvent.MouseDown { Button: not MouseButton.Left } && router.Handle(evt);
+            if (evt is InputEvent.MouseUp { Button: MouseButton.Left } && fullscreenOnRelease)
+            {
+                fullscreenOnRelease = false;
+                PressFullscreen();
+            }
+            return handled;
+        };
         // The tooltip of the button the pointer has rested on, once the router's delay has run out. It belongs under
         // the button, which is the page's to draw ({tip}: the web view covers everything under the strip). Folded,
         // or with a document that has not said it can (still loading, an error page), the strip draws it itself,
@@ -630,16 +655,10 @@ internal static class Program
                     Hide();
                     return;
                 case PipButton.Fullscreen:
-                    // YouTube's own fullscreen, which the window follows (FullscreenChanged). A page goes fullscreen
-                    // only on the user's gesture, and the press was on the strip, not in the page: the page script
-                    // clicks YouTube's button on an event the DevTools protocol dispatches as the user's. Folded, the
-                    // window unfolds first: there is no fullscreen from the strip alone. And the page takes the keyboard
-                    // before it is asked, not after: since WebView2 157 a page that is not the focused one is refused
-                    // fullscreen, whatever the gesture, and the press left the keyboard on the strip.
+                    // Folded, the window unfolds first: there is no fullscreen from the strip alone. The rest waits for
+                    // the mouse button to come up (OnPointerInput, PressFullscreen).
                     SetCollapsed(false);
-                    web.Focus();
-                    page.Protocol("Runtime.evaluate",
-                        """{"expression":"window.dispatchEvent(new Event('ytpip-fullscreen'))","userGesture":true}""");
+                    fullscreenOnRelease = true;
                     break;
                 case PipButton.Close:
                     stopReason = "the strip's close button";
@@ -651,6 +670,23 @@ internal static class Program
             if (!collapsed)
                 web.Focus();
         };
+        // The strip's fullscreen button: YouTube's own fullscreen, which the window follows (FullscreenChanged). It is F
+        // in the page, pressed through the DevTools protocol, a key the page trusts as the user's (no text, so a text
+        // field with the keyboard gets no "f"). The page takes the keyboard first: since WebView2 157 a page without it
+        // is refused fullscreen. And it is pressed once the mouse button is up, not while it is down on the strip: then
+        // the strip's window holds the mouse, and WebView2 refused the page fullscreen though the page had the keyboard
+        // (seen in the window, 2026-12-22, within 20 ms of the press, the button still down); a person's F works, with
+        // nothing holding the mouse. 0.1.24 to 0.1.26 sent a gesture of their own (Runtime.evaluate) at the press: refused too.
+        void PressFullscreen()
+        {
+            web.Focus();
+            var pressed = page.Protocol("Input.dispatchKeyEvent",
+                """{"type":"rawKeyDown","key":"f","code":"KeyF","windowsVirtualKeyCode":70}""")
+                && page.Protocol("Input.dispatchKeyEvent",
+                    """{"type":"keyUp","key":"f","code":"KeyF","windowsVirtualKeyCode":70}""");
+            PlayerLog.Write(pressed ? "fullscreen: the strip's button pressed F in the page" : "fullscreen: the strip's button found no page to press F in");
+        }
+
         // Win+/, or a later launch: the player comes forward, hidden, minimized or behind others, with the keyboard
         // (the page's, unless it is folded to its strip). Activate (AppShell's) restores only a minimized window.
         void Summon()
