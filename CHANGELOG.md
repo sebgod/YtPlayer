@@ -3,7 +3,7 @@
 What changed in YtPlayer, newest first. A release is a `v*` tag on main, and the version comes from the tag.
 What each SdlVulkan.Renderer version brings is in that repo's own CHANGELOG.md.
 
-## Unreleased
+## 0.1.27 (2026-12-22)
 
 - **The strip's fullscreen button works again.** A press did nothing, while F in the page worked at once. The button
   acted as the mouse button went down, and asked for fullscreen while it was still down on the strip, which then holds
