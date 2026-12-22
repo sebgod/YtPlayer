@@ -25,7 +25,7 @@ A picture-in-picture YouTube player on SdlVulkan.Renderer (SDL3 + Vulkan) and Sd
   Shorts hiding, the Shorts redirect, compact mode, the hidden miniplayer, ad skipping, the help panel, and the
   Ctrl+F, Ctrl+C, Ctrl+Shift+C, Ctrl+P, Ctrl+H, Ctrl+Up/Down, Ctrl+Q, Ctrl+L, Ctrl+S, Ctrl+V and F1 keys. Host and page talk
   through `chrome.webview` messages: `{ready}`, `{showing}`, `{paste}`, `{copy}`, `{skipAt}`, `{playing}`, `{hide}`,
-  `{collapse}`, `{queueClipboard}`, `{media}`, `{help}`, `{openRelease}`, `{transcript}`, `{tips}` from the page (read by `PageMessage`),
+  `{collapse}`, `{queueClipboard}`, `{media}`, `{help}`, `{openRelease}`, `{transcript}`, `{tips}`, `{fullscreenRefused}` from the page (read by `PageMessage`),
   `{compact}`, `{search}`, `{copyLink}`, `{togglePlay}`, `{next}`, `{previous}`, `{home}`, `{queue}`, `{listQueue}`,
   `{mediaAction}`, `{help}`, `{saveTranscript}`, `{transcriptSaved}`, `{tip}` from the host.
 - Windows' media controls (the flyout, the lock screen, the media keys) show the player's own entry, for its window
@@ -96,10 +96,13 @@ A picture-in-picture YouTube player on SdlVulkan.Renderer (SDL3 + Vulkan) and Sd
   YouTube's own fullscreen (its F, or its button), which makes the document element fullscreen. Asking for
   fullscreen on `#movie_player` directly is not what YouTube does: YouTube moves that element when the view
   grows, and the page drops out of fullscreen. The strip's fullscreen button (`PipChrome.CanFullscreen`, Windows
-  only) dispatches `ytpip-fullscreen` in the page through the DevTools protocol (`Runtime.evaluate` with
-  `userGesture`), on which the page script clicks YouTube's own button: a page goes fullscreen only on the user's
-  gesture, and a posted message is none. Nor is the gesture all: since WebView2 157 a page that is not the focused
-  one is refused fullscreen, so the host gives the page the keyboard (`web.Focus()`) before it dispatches the event.
+  only) presses F in the page through the DevTools protocol (`Input.dispatchKeyEvent`), YouTube's own key: a page
+  goes fullscreen only on the user's gesture, and a posted message is none. Since WebView2 157 the browser is stricter
+  still: the host gives the page the keyboard (`web.Focus()`) first, and the button acts when the mouse button comes
+  up (`PressFullscreen`), unlike the others. Pressed while it was still down on the strip, which then holds the mouse,
+  fullscreen was refused though the page had the keyboard (0.1.24 to 0.1.26 did that, and the button did nothing).
+  The headless page check cannot see this, having no mouse to hold: a change here needs a press in the window. A
+  refusal comes back as `{fullscreenRefused}`, and the log says so.
 - A double-click on the strip folds the window, as the collapse button does. SDL gives the app no click on a
   draggable area, so it comes from `SdlVulkanWindow.TryReportCaptionDoubleClicks` (Windows only).
 - `tools/page-check.mjs` drives that script in a headless Edge against live YouTube (search, compact,

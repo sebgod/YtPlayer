@@ -832,15 +832,19 @@
     if (text) post({ paste: text });
   }, true);
 
-  // The strip's fullscreen button: YouTube's own fullscreen, as its button gives it. The host dispatches this event
-  // through the DevTools protocol as the user's gesture, which a page may go fullscreen on; a posted message is not one.
-  // The gesture is not all: since Edge 157 (November 2026) a page that is not the focused one is refused fullscreen
-  // ("not granted") whatever the gesture, so the host gives the page the keyboard before it dispatches this.
-  window.addEventListener('ytpip-fullscreen', function () {
-    var button = isWatchPage() && document.querySelector('#movie_player .ytp-fullscreen-button');
-    if (button) button.click();
-    else toast('Open a video to watch it fullscreen');
-  });
+  // F is YouTube's fullscreen, and the strip's fullscreen button presses it (the host, through the DevTools protocol).
+  // Off a video's page it does nothing, so it says what would.
+  document.addEventListener('keydown', function (e) {
+    if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isWatchPage()) return;
+    if (isTextField(e.target) || isTextField(document.activeElement)) return;
+    toast('Open a video to watch it fullscreen');
+  }, true);
+  // The browser can refuse the page fullscreen (without the keyboard, or asked while the mouse is held on the strip),
+  // and YouTube says nothing of it: the page does, and the host logs it.
+  document.addEventListener('fullscreenerror', function () {
+    toast('Fullscreen was refused: click the video, then press F', 4000);
+    post({ fullscreenRefused: true });
+  }, true);
 
   // YouTube lays its controls out for the size it measures the player at, and again only when that size changes.
   // The host resizes the window within WebView2's fullscreen event, so the window grows while the page is still

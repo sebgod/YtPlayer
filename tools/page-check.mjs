@@ -113,6 +113,11 @@ await evaluate(`window.__host({ compact: true })`); await sleep(300);
 let s = await state();
 check('home: compact on but not applied', s.path === '/' && !s.compact, { path: s.path, compact: s.compact });
 check('home: answers the compact state with showing:false', s.posted.some(m => m.showing === false), s.posted);
+// F off a video's page: YouTube's fullscreen has nothing to fill, and the page says what would (the strip's
+// fullscreen button is F too).
+await press('f', 'KeyF', 70); await sleep(300);
+const hint = await evaluate(`(() => { const t = document.getElementById('ytpip-toast'); return t?.classList.contains('ytpip-toast-on') ? t.textContent : null; })()`);
+check('home: F says to open a video to watch it fullscreen', hint === 'Open a video to watch it fullscreen', hint);
 
 // 2. Ctrl+F opens YouTube's search box (narrow width: through its search button).
 await press('f', 'KeyF', 70, 2); await sleep(800);
@@ -192,19 +197,14 @@ await evaluate(`window.__posted.length = 0; window.__host({ togglePlay: true })`
 s = await state();
 check('togglePlay again resumes it', s.video?.paused === false && s.posted.some(m => m.playing === true), { video: s.video, posted: s.posted });
 
-// 3a'. The strip's fullscreen button: the host dispatches ytpip-fullscreen through the DevTools protocol as the user's
-// gesture, and the page clicks YouTube's own button. Without the gesture (all a posted message could do) the page may
-// not go fullscreen. First past the 5 s an earlier trusted input's activation lasts.
-// Since Edge 157 the page must be the focused one too, before it asks, or it is refused whatever the gesture: the
-// press was on the strip, so the host gives the page the keyboard first (Page.bringToFront stands in for that here;
-// asking first and focusing after, as the host did, is refused).
+// 3a'. The strip's fullscreen button: the host presses F in the page through the DevTools protocol, YouTube's own key,
+// as the host does it (a key down and up with no text). Since Edge 157 the page must be the focused one, or it is
+// refused fullscreen, so the host gives the page the keyboard first (Page.bringToFront stands in for that here). In
+// the window the host also waits for the mouse button to come up: pressed while it is down on the strip, fullscreen is
+// refused. This check has no mouse to hold, so a change there needs a press in the window.
 const fullscreenElement = () => evaluate(`document.fullscreenElement?.tagName ?? null`);
-await sleep(5500);
-await evaluate(`window.dispatchEvent(new Event('ytpip-fullscreen'))`); await sleep(1500);
-const ungestured = await fullscreenElement();
-check('fullscreen: not without the gesture', ungestured === null, ungestured);
 await send('Page.bringToFront'); await sleep(300);
-await send('Runtime.evaluate', { expression: `window.dispatchEvent(new Event('ytpip-fullscreen'))`, userGesture: true });
+await press('f', 'KeyF', 70);
 await sleep(1500);
 const full = await fullscreenElement();
 check("fullscreen: the strip's button puts the page fullscreen", full !== null, full);

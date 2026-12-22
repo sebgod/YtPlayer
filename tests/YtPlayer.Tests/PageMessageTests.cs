@@ -76,6 +76,14 @@ public class PageMessageTests
         PageMessage.Parse("""{"tips":"yes"}""").Tips.ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("""{"fullscreenRefused":true}""", true)]
+    [InlineData("""{"fullscreenRefused":false}""", false)]
+    [InlineData("""{"fullscreenRefused":"yes"}""", false)]
+    [InlineData("""{"playing":true}""", false)]
+    public void FullscreenRefusedIsOnlyAPlainTrue(string json, bool refused)
+        => PageMessage.Parse(json).FullscreenRefused.ShouldBe(refused);
+
     [Fact]
     public void ATooltipGoesToThePageWithWhereItsButtonIs()
     {
